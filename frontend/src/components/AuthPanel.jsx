@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useAuth } from "../context/AuthContext";
+import { useTheme } from "../context/ThemeContext";
 import { schoolLogo } from "../assets";
 
 const roles = ["admin", "teacher", "staff"];
@@ -10,6 +11,7 @@ const demoCredentials = {
 
 export default function AuthPanel() {
   const { login, register } = useAuth();
+  const { isDark, toggleTheme } = useTheme();
   const [mode, setMode] = useState("login");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -50,6 +52,9 @@ export default function AuthPanel() {
 
   return (
     <section className="auth-shell">
+      <button type="button" className="theme-toggle auth-theme-toggle" onClick={toggleTheme}>
+        {isDark ? "Mode clair" : "Mode sombre"}
+      </button>
       <div className="auth-hero">
         <img src={schoolLogo} alt="Kinshasa Christian School" className="school-logo large" />
         <p className="eyebrow">Kinshasa Christian School</p>

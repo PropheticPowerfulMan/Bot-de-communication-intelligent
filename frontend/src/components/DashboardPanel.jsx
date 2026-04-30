@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useAuth } from "../context/AuthContext";
+import { useTheme } from "../context/ThemeContext";
 import { apiRequest } from "../services/api";
 import { schoolLogo } from "../assets";
 
@@ -17,6 +18,7 @@ function Card({ title, children, action }) {
 
 export default function DashboardPanel() {
   const { token, logout } = useAuth();
+  const { isDark, toggleTheme } = useTheme();
   const [chatText, setChatText] = useState("");
   const [chatReply, setChatReply] = useState(null);
   const [announcements, setAnnouncements] = useState([]);
@@ -101,9 +103,14 @@ export default function DashboardPanel() {
             <h2>Communication Automation Dashboard</h2>
           </div>
         </div>
-        <button className="secondary" onClick={logout}>
-          Deconnexion
-        </button>
+        <div className="top-actions">
+          <button type="button" className="theme-toggle" onClick={toggleTheme}>
+            {isDark ? "Mode clair" : "Mode sombre"}
+          </button>
+          <button className="secondary" onClick={logout}>
+            Deconnexion
+          </button>
+        </div>
       </header>
 
       {error && <p className="error-text">{error}</p>}
