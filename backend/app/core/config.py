@@ -14,6 +14,7 @@ class Settings(BaseSettings):
     database_url: str = "sqlite:///./edusync.db"
 
     cors_origins: list[str] = ["http://localhost:5173"]
+    cors_origin_regex: str | None = r"http://(localhost|127\.0\.0\.1):517[0-9]"
 
     spacy_model: str = "en_core_web_sm"
     transformer_model: str = "distilbert-base-uncased"
