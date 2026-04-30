@@ -40,7 +40,12 @@ def seed_default_admin() -> None:
                     department="Administration",
                 )
             )
-            db.commit()
+        else:
+            admin.full_name = "System Administrator"
+            admin.hashed_password = get_password_hash("Admin@123")
+            admin.role = Role.ADMIN
+            admin.department = "Administration"
+        db.commit()
     finally:
         db.close()
 

@@ -2,6 +2,10 @@ import { useState } from "react";
 import { useAuth } from "../context/AuthContext";
 
 const roles = ["admin", "teacher", "staff"];
+const demoCredentials = {
+  email: "admin@school.edu",
+  password: "Admin@123",
+};
 
 export default function AuthPanel() {
   const { login, register } = useAuth();
@@ -17,6 +21,15 @@ export default function AuthPanel() {
   });
 
   const updateField = (key, value) => setForm((prev) => ({ ...prev, [key]: value }));
+
+  const fillDemoCredentials = () => {
+    setMode("login");
+    setForm((prev) => ({
+      ...prev,
+      email: demoCredentials.email,
+      password: demoCredentials.password,
+    }));
+  };
 
   const handleSubmit = async (event) => {
     event.preventDefault();
@@ -36,15 +49,34 @@ export default function AuthPanel() {
 
   return (
     <section className="auth-shell">
-      <div className="auth-bg-shape" />
+      <div className="auth-hero">
+        <img src="/kcs.jpg" alt="Kinshasa Christian School" className="school-logo large" />
+        <p className="eyebrow">Kinshasa Christian School</p>
+        <h1>EduSync AI</h1>
+        <p>
+          Plateforme de communication scolaire pour les annonces, workflows,
+          notifications et rapports de l'administration.
+        </p>
+      </div>
       <form className="auth-card" onSubmit={handleSubmit}>
-        <p className="eyebrow">EduSync AI</p>
-        <h1>School Communication Copilot</h1>
-        <p className="subtle">Automate updates, approvals, and daily coordination across departments.</p>
+        <div className="auth-card-head">
+          <img src="/kcs.jpg" alt="" className="school-logo" />
+          <div>
+            <p className="eyebrow">{mode === "login" ? "Connexion" : "Creation de compte"}</p>
+            <h2>{mode === "login" ? "Acceder au portail" : "Creer un acces"}</h2>
+          </div>
+        </div>
+        <p className="subtle">Utilisez vos identifiants KCS pour ouvrir le tableau de bord.</p>
+
+        {mode === "login" && (
+          <button type="button" className="credential-chip" onClick={fillDemoCredentials}>
+            Remplir admin@school.edu / Admin@123
+          </button>
+        )}
 
         {mode === "register" && (
           <input
-            placeholder="Full name"
+            placeholder="Nom complet"
             value={form.full_name}
             onChange={(e) => updateField("full_name", e.target.value)}
             required
@@ -53,7 +85,7 @@ export default function AuthPanel() {
 
         <input
           type="email"
-          placeholder="School email"
+          placeholder="Email de l'ecole"
           value={form.email}
           onChange={(e) => updateField("email", e.target.value)}
           required
@@ -76,7 +108,7 @@ export default function AuthPanel() {
               ))}
             </select>
             <input
-              placeholder="Department"
+              placeholder="Departement"
               value={form.department}
               onChange={(e) => updateField("department", e.target.value)}
               required
@@ -87,14 +119,14 @@ export default function AuthPanel() {
         {error && <p className="error-text">{error}</p>}
 
         <button disabled={busy} type="submit">
-          {busy ? "Processing..." : mode === "login" ? "Sign In" : "Create Account"}
+          {busy ? "Traitement..." : mode === "login" ? "Se connecter" : "Creer le compte"}
         </button>
         <button
           type="button"
           className="secondary"
           onClick={() => setMode((prev) => (prev === "login" ? "register" : "login"))}
         >
-          {mode === "login" ? "Need an account? Register" : "Already have an account? Sign In"}
+          {mode === "login" ? "Besoin d'un compte ? S'inscrire" : "Deja un compte ? Se connecter"}
         </button>
       </form>
     </section>

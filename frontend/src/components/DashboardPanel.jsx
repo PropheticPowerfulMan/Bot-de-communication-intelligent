@@ -93,12 +93,15 @@ export default function DashboardPanel() {
   return (
     <main className="dashboard-shell">
       <header className="top-strip">
-        <div>
-          <p className="eyebrow">Intelligent Operations Center</p>
-          <h2>Communication Automation Dashboard</h2>
+        <div className="brand-lockup">
+          <img src="/kcs.jpg" alt="Kinshasa Christian School" className="school-logo" />
+          <div>
+            <p className="eyebrow">Kinshasa Christian School</p>
+            <h2>Communication Automation Dashboard</h2>
+          </div>
         </div>
         <button className="secondary" onClick={logout}>
-          Logout
+          Deconnexion
         </button>
       </header>
 
@@ -165,7 +168,7 @@ export default function DashboardPanel() {
             {workflows.slice(0, 5).map((w) => (
               <article key={w.id} className="list-row">
                 <p>
-                  {w.type} • {w.status}
+                  {w.type} - {w.status}
                 </p>
               </article>
             ))}
