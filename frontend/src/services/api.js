@@ -1,10 +1,20 @@
 const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:8000/api/v1";
-const IS_DEMO =
-  !import.meta.env.VITE_API_URL &&
-  typeof window !== "undefined" &&
-  window.location.hostname.endsWith("github.io");
+const hasConfiguredApi = Boolean(import.meta.env.VITE_API_URL);
+const hostname = typeof window !== "undefined" ? window.location.hostname : "localhost";
+const isLocalHost = ["localhost", "127.0.0.1", ""].includes(hostname);
+const IS_DEMO = import.meta.env.VITE_DEMO_MODE === "true" || (!hasConfiguredApi && !isLocalHost);
 
 const demoState = {
+  users: [
+    {
+      id: 1,
+      full_name: "System Administrator",
+      email: "admin@school.edu",
+      password: "Admin@123",
+      role: "admin",
+      department: "Administration",
+    },
+  ],
   announcements: [
     {
       id: 1,
@@ -35,14 +45,23 @@ const demoState = {
 
 function demoResponse(path, method, body) {
   if (path === "/auth/login" && method === "POST") {
-    if (body?.email === "admin@school.edu" && body?.password === "Admin@123") {
-      return { access_token: "demo-admin-token" };
+    const user = demoState.users.find(
+      (item) => item.email === body?.email && item.password === body?.password
+    );
+    if (user) {
+      return { access_token: `demo-${user.role}-token-${user.id}` };
     }
-    throw new Error("Invalid demo credentials");
+    throw new Error("Identifiants invalides");
   }
 
   if (path === "/auth/register" && method === "POST") {
-    return { id: 2, ...body };
+    const exists = demoState.users.some((item) => item.email === body?.email);
+    if (exists) {
+      throw new Error("Email deja enregistre");
+    }
+    const user = { id: Date.now(), ...body };
+    demoState.users = [user, ...demoState.users];
+    return user;
   }
 
   if (path === "/messaging/announcements" && method === "GET") {
@@ -107,14 +126,21 @@ export async function apiRequest(path, method = "GET", body, token) {
     return demoResponse(path, method, body, token);
   }
 
-  const response = await fetch(`${API_BASE}${path}`, {
-    method,
-    headers: {
-      "Content-Type": "application/json",
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    },
-    body: body ? JSON.stringify(body) : undefined,
-  });
+  let response;
+  try {
+    response = await fetch(`${API_BASE}${path}`, {
+      method,
+      headers: {
+        "Content-Type": "application/json",
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+  } catch (error) {
+    throw new Error(
+      "Impossible de joindre l'API. Demarrez le backend local ou configurez VITE_API_URL en production."
+    );
+  }
 
   if (!response.ok) {
     const errorData = await response.json().catch(() => ({}));

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useAuth } from "../context/AuthContext";
+import { schoolLogo } from "../assets";
 
 const roles = ["admin", "teacher", "staff"];
 const demoCredentials = {
@@ -50,7 +51,7 @@ export default function AuthPanel() {
   return (
     <section className="auth-shell">
       <div className="auth-hero">
-        <img src="/kcs.jpg" alt="Kinshasa Christian School" className="school-logo large" />
+        <img src={schoolLogo} alt="Kinshasa Christian School" className="school-logo large" />
         <p className="eyebrow">Kinshasa Christian School</p>
         <h1>EduSync AI</h1>
         <p>
@@ -60,7 +61,7 @@ export default function AuthPanel() {
       </div>
       <form className="auth-card" onSubmit={handleSubmit}>
         <div className="auth-card-head">
-          <img src="/kcs.jpg" alt="" className="school-logo" />
+          <img src={schoolLogo} alt="" className="school-logo" />
           <div>
             <p className="eyebrow">{mode === "login" ? "Connexion" : "Creation de compte"}</p>
             <h2>{mode === "login" ? "Acceder au portail" : "Creer un acces"}</h2>

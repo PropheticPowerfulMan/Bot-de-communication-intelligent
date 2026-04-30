@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useAuth } from "../context/AuthContext";
 import { apiRequest } from "../services/api";
+import { schoolLogo } from "../assets";
 
 function Card({ title, children, action }) {
   return (
@@ -94,7 +95,7 @@ export default function DashboardPanel() {
     <main className="dashboard-shell">
       <header className="top-strip">
         <div className="brand-lockup">
-          <img src="/kcs.jpg" alt="Kinshasa Christian School" className="school-logo" />
+          <img src={schoolLogo} alt="Kinshasa Christian School" className="school-logo" />
           <div>
             <p className="eyebrow">Kinshasa Christian School</p>
             <h2>Communication Automation Dashboard</h2>
