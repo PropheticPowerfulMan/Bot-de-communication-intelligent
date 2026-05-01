@@ -8,7 +8,7 @@ class ChatbotService:
 
     def process_message(self, message: str, context: dict | None = None) -> ChatResponse:
         intent, confidence = self.nlp.detect_intent(message)
-        response_text, actions = self.nlp.generate_context_response(intent, context)
+        response_text, actions = self.nlp.generate_context_response(intent, context, message)
         return ChatResponse(
             intent=intent,
             confidence=confidence,

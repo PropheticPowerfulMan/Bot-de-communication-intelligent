@@ -19,6 +19,14 @@ const quickPrompts = [
   },
 ];
 
+const tabItems = [
+  ["chat", "Chat", "AI"],
+  ["actions", "Actions", "+"],
+  ["activity", "Activity", "Log"],
+  ["inbox", "Inbox", "New"],
+  ["guide", "Guide", "?"],
+];
+
 const featureGuide = [
   {
     title: "AI Chatbot",
@@ -59,7 +67,9 @@ export default function DashboardPanel() {
   const { isDark, toggleTheme } = useTheme();
   const [activeTab, setActiveTab] = useState("chat");
   const [chatText, setChatText] = useState("");
+  const chatInputRef = useRef(null);
   const messageEndRef = useRef(null);
+  const screenRef = useRef(null);
   const [chatMessages, setChatMessages] = useState([
     {
       id: "welcome",
@@ -77,6 +87,7 @@ export default function DashboardPanel() {
   const [notifications, setNotifications] = useState([]);
   const [analytics, setAnalytics] = useState(null);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
   const [busyChat, setBusyChat] = useState(false);
   const [announcementForm, setAnnouncementForm] = useState({
     title: "Weekly reminder",
@@ -93,6 +104,20 @@ export default function DashboardPanel() {
     () => notifications.filter((item) => !(item.is_read ?? item.read)).length,
     [notifications]
   );
+
+  const navigateTo = (tab, options = {}) => {
+    setActiveTab(tab);
+    setError("");
+    if (!options.keepNotice) {
+      setNotice("");
+    }
+    requestAnimationFrame(() => {
+      screenRef.current?.scrollTo({ top: 0, behavior: "smooth" });
+      if (tab === "chat") {
+        chatInputRef.current?.focus();
+      }
+    });
+  };
 
   const loadData = async () => {
     setError("");
@@ -133,6 +158,7 @@ export default function DashboardPanel() {
 
     setBusyChat(true);
     setError("");
+    setNotice("");
     setChatText("");
     const userMessage = {
       id: `user-${Date.now()}`,
@@ -183,16 +209,30 @@ export default function DashboardPanel() {
 
   const createAnnouncement = async (event) => {
     event.preventDefault();
-    await apiRequest("/messaging/announcements", "POST", announcementForm, token);
-    await loadData();
-    setActiveTab("activity");
+    setError("");
+    setNotice("");
+    try {
+      await apiRequest("/messaging/announcements", "POST", announcementForm, token);
+      await loadData();
+      setNotice("Announcement created and added to activity.");
+      navigateTo("activity", { keepNotice: true });
+    } catch (err) {
+      setError(err.message);
+    }
   };
 
   const createWorkflow = async (event) => {
     event.preventDefault();
-    await apiRequest("/workflows", "POST", workflowForm, token);
-    await loadData();
-    setActiveTab("activity");
+    setError("");
+    setNotice("");
+    try {
+      await apiRequest("/workflows", "POST", workflowForm, token);
+      await loadData();
+      setNotice("Workflow submitted and ready for follow-up.");
+      navigateTo("activity", { keepNotice: true });
+    } catch (err) {
+      setError(err.message);
+    }
   };
 
   const markNotificationRead = async (notificationId) => {
@@ -206,9 +246,87 @@ export default function DashboardPanel() {
     }
   };
 
+  const markAllNotificationsRead = async () => {
+    const unread = notifications.filter((item) => !(item.is_read ?? item.read));
+    if (!unread.length) {
+      setNotice("No unread notifications.");
+      navigateTo("inbox", { keepNotice: true });
+      return;
+    }
+
+    setError("");
+    try {
+      const updatedItems = await Promise.all(
+        unread.map((item) => apiRequest(`/notifications/${item.id}/read`, "PATCH", null, token))
+      );
+      setNotifications((current) =>
+        current.map((item) => {
+          const updated = updatedItems.find((entry) => entry.id === item.id);
+          return updated ? { ...item, ...updated } : item;
+        })
+      );
+      setNotice("All notifications marked as read.");
+      navigateTo("inbox", { keepNotice: true });
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+
   const handleSuggestedAction = (action) => {
     if (busyChat) return;
     const readableAction = formatIntent(action);
+    const normalized = action.toLowerCase();
+
+    if (normalized.includes("announcement") || normalized.includes("annonce") || normalized.includes("audience")) {
+      setAnnouncementForm((prev) => ({
+        ...prev,
+        priority: normalized.includes("priority") || normalized.includes("priorite") ? "urgent" : prev.priority,
+        channel: normalized.includes("audience") ? "teachers" : prev.channel,
+      }));
+      setNotice(`Ready to ${readableAction}. Review the announcement form.`);
+      navigateTo("actions", { keepNotice: true });
+      return;
+    }
+
+    if (normalized.includes("leave") || normalized.includes("conge") || normalized.includes("workflow")) {
+      setWorkflowForm((prev) => ({
+        ...prev,
+        type: "leave_request",
+        payload: prev.payload || "Leave request with dates, reason, and handover plan.",
+      }));
+      setNotice(`Ready to ${readableAction}. Review the workflow form.`);
+      navigateTo("actions", { keepNotice: true });
+      return;
+    }
+
+    if (normalized.includes("notification") || normalized.includes("alerte") || normalized.includes("read") || normalized.includes("lu")) {
+      if (normalized.includes("read") || normalized.includes("lu")) {
+        markAllNotificationsRead();
+        return;
+      }
+      setNotice("Notification center opened.");
+      navigateTo("inbox", { keepNotice: true });
+      return;
+    }
+
+    if (normalized.includes("guide") || normalized.includes("capacit") || normalized.includes("capabilit")) {
+      setNotice("Guide opened.");
+      navigateTo("guide", { keepNotice: true });
+      return;
+    }
+
+    if (normalized.includes("report") || normalized.includes("rapport") || normalized.includes("analytics")) {
+      setNotice("Activity and analytics opened.");
+      navigateTo("guide", { keepNotice: true });
+      return;
+    }
+
+    if (normalized.includes("clarify") || normalized.includes("clarifier") || normalized.includes("suggest")) {
+      setChatText(`Help me clarify this request: ${readableAction}`);
+      navigateTo("chat");
+      return;
+    }
+
     askAssistant(`Explain and prepare the next step for this action: ${readableAction}`);
   };
 
@@ -235,6 +353,7 @@ export default function DashboardPanel() {
         </header>
 
         {error && <p className="error-text app-error">{error}</p>}
+        {notice && <p className="notice-text app-error">{notice}</p>}
 
         <section className="mobile-status">
           <article className="status-story">
@@ -251,7 +370,7 @@ export default function DashboardPanel() {
           </article>
         </section>
 
-        <div className="mobile-screen">
+        <div className="mobile-screen" ref={screenRef}>
           {activeTab === "chat" && (
             <section className="chat-view">
               <div className="section-title">
@@ -339,6 +458,7 @@ export default function DashboardPanel() {
                 </button>
                 <input
                   placeholder="Type a request..."
+                  ref={chatInputRef}
                   value={chatText}
                   onChange={(event) => setChatText(event.target.value)}
                 />
@@ -526,20 +646,16 @@ export default function DashboardPanel() {
         </div>
 
         <nav className="bottom-tabs" aria-label="Navigation principale">
-          {[
-            ["chat", "Chat"],
-            ["actions", "Actions"],
-            ["activity", "Activity"],
-            ["inbox", "Inbox"],
-            ["guide", "Guide"],
-          ].map(([key, label]) => (
+          {tabItems.map(([key, label, icon]) => (
             <button
               type="button"
               key={key}
               className={activeTab === key ? "active" : ""}
-              onClick={() => setActiveTab(key)}
+              onClick={() => navigateTo(key)}
+              aria-current={activeTab === key ? "page" : undefined}
             >
-              {label}
+              <span className="tab-icon">{key === "inbox" && unreadCount > 0 ? unreadCount : icon}</span>
+              <span>{label}</span>
             </button>
           ))}
         </nav>

@@ -128,11 +128,71 @@ function demoResponse(path, method, body) {
 
   if (path === "/chat/query" && method === "POST") {
     const message = body?.message || "your request";
+    const normalized = message
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "");
+    const isFrench = /\b(je|nous|vous|pour|avec|annonce|conge|reunion|rapport|enseignant|classe)\b/.test(
+      normalized
+    );
+    const intents = [
+      {
+        intent: "announcement_request",
+        terms: ["announce", "announcement", "annonce", "annoncer", "diffuser", "message", "teachers", "enseignants"],
+        response: isFrench
+          ? "Je peux preparer l'annonce, choisir le public, regler la priorite et proposer un texte pret a envoyer."
+          : "I can draft the announcement, choose the audience, set priority, and prepare it for sending.",
+        actions: isFrench
+          ? ["rediger_annonce", "choisir_audience", "definir_priorite"]
+          : ["draft_announcement", "choose_audience", "set_priority"],
+      },
+      {
+        intent: "leave_request",
+        terms: ["leave", "absence", "vacation", "conge", "repos", "permission", "malade"],
+        response: isFrench
+          ? "Je peux lancer le workflow de conge avec dates, motif, remplacement et approbateur."
+          : "I can start a leave workflow with dates, reason, handover plan, and approver.",
+        actions: isFrench
+          ? ["lancer_workflow_conge", "collecter_dates", "notifier_approbateur"]
+          : ["start_leave_workflow", "collect_dates", "notify_approver"],
+      },
+      {
+        intent: "report_request",
+        terms: ["report", "summary", "rapport", "resume", "bilan", "analytics", "indicateurs"],
+        response: isFrench
+          ? "Je peux construire un rapport avec resume, faits marquants, risques et indicateurs."
+          : "I can prepare a report with summary, highlights, risks, and metrics.",
+        actions: isFrench
+          ? ["preparer_plan_rapport", "collecter_indicateurs", "exporter_rapport"]
+          : ["prepare_report_outline", "collect_metrics", "export_report"],
+      },
+      {
+        intent: "meeting_query",
+        terms: ["meeting", "reunion", "agenda", "invite", "invitation", "creneau", "rappel"],
+        response: isFrench
+          ? "Je peux organiser la reunion: participants, creneau, ordre du jour, invitations et rappel."
+          : "I can organize the meeting: attendees, time window, agenda, invites, and reminder.",
+        actions: isFrench
+          ? ["creer_plan_reunion", "rediger_ordre_du_jour", "envoyer_invitations"]
+          : ["create_meeting_plan", "draft_agenda", "send_invites"],
+      },
+    ];
+    const match =
+      intents.find((item) => item.terms.some((term) => normalized.includes(term))) ||
+      {
+        intent: "general_query",
+        response: isFrench
+          ? "Je peux transformer une demande scolaire en prochaines etapes claires: annonce, conge, reunion, rapport, planning ou notification."
+          : `I can coordinate this request: "${message}". I will identify the right school operations module and prepare the next step.`,
+        actions: isFrench
+          ? ["clarifier_demande", "afficher_capacites", "suggerer_prompt"]
+          : ["clarify_request", "show_capabilities", "suggest_prompt"],
+      };
     return {
-      intent: "school_operations",
-      confidence: 0.92,
-      response: `I can coordinate this request: "${message}". I will identify the right school operations module, prepare the next step, and keep the workflow traceable.`,
-      actions: ["detect_intent", "route_request", "prepare_next_step"],
+      intent: match.intent,
+      confidence: match.intent === "general_query" ? 0.48 : 0.9,
+      response: match.response,
+      actions: match.actions,
     };
   }
 
