@@ -28,17 +28,21 @@ const demoState = {
   workflows: [
     {
       id: 1,
+      requester_id: 1,
+      approver_id: null,
       type: "leave_request",
       payload: "Need leave for exam supervision recovery day.",
       status: "pending",
+      ai_suggestion: "Route to administration for approval.",
     },
   ],
   notifications: [
     {
       id: 1,
       title: "Staff meeting moved to 10:00 AM",
+      content: "The administration meeting has been rescheduled and needs acknowledgement.",
       priority: "high",
-      read: false,
+      is_read: false,
     },
   ],
 };
@@ -85,7 +89,10 @@ function demoResponse(path, method, body) {
   if (path === "/workflows" && method === "POST") {
     const workflow = {
       id: Date.now(),
+      requester_id: 1,
+      approver_id: null,
       status: "pending",
+      ai_suggestion: "AI suggests routing this request to an administrator.",
       ...body,
     };
     demoState.workflows = [workflow, ...demoState.workflows];
@@ -94,6 +101,16 @@ function demoResponse(path, method, body) {
 
   if (path === "/notifications" && method === "GET") {
     return demoState.notifications;
+  }
+
+  if (path.startsWith("/notifications/") && path.endsWith("/read") && method === "PATCH") {
+    const id = Number(path.split("/")[2]);
+    const notification = demoState.notifications.find((item) => item.id === id);
+    if (!notification) {
+      throw new Error("Notification introuvable");
+    }
+    notification.is_read = true;
+    return notification;
   }
 
   if (path === "/analytics/dashboard" && method === "GET") {
@@ -110,10 +127,12 @@ function demoResponse(path, method, body) {
   }
 
   if (path === "/chat/query" && method === "POST") {
+    const message = body?.message || "your request";
     return {
       intent: "school_operations",
       confidence: 0.92,
-      response: `Demo response: I can help coordinate "${body?.message || "your request"}" and route it to the right school team.`,
+      response: `Je peux coordonner cette demande: "${message}". Je vais identifier le bon module et proposer l'action suivante.`,
+      actions: ["detect_intent", "route_request", "prepare_next_step"],
     };
   }
 
