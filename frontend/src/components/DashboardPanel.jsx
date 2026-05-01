@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "../context/AuthContext";
 import { useTheme } from "../context/ThemeContext";
 import { apiRequest } from "../services/api";
@@ -6,44 +6,48 @@ import { schoolLogo } from "../assets";
 
 const quickPrompts = [
   {
-    label: "Annonce",
-    text: "Prepare une annonce urgente pour tous les enseignants concernant une reunion demain matin.",
+    label: "Announcement",
+    text: "Prepare an urgent announcement for all teachers about a meeting tomorrow morning.",
   },
   {
-    label: "Conge",
-    text: "Je veux demander un conge pour recuperation apres la surveillance des examens.",
+    label: "Leave",
+    text: "I want to request leave for recovery after exam supervision.",
   },
   {
-    label: "Rapport",
-    text: "Aide-moi a preparer un rapport hebdomadaire pour le departement Academics.",
+    label: "Report",
+    text: "Help me prepare a weekly report for the Academics department.",
   },
 ];
 
 const featureGuide = [
   {
-    title: "Chatbot IA",
-    detail: "Il comprend une demande simple, detecte l'intention et propose la prochaine action.",
+    title: "AI Chatbot",
+    detail: "It understands school requests, detects intent, and recommends the next action.",
   },
   {
-    title: "Annonces",
-    detail: "Il cree des messages pour enseignants, staff ou toute l'ecole avec niveau de priorite.",
+    title: "Announcements",
+    detail: "It creates priority-based messages for teachers, staff, or the whole school.",
   },
   {
     title: "Workflows",
-    detail: "Il transforme une demande interne en circuit de validation, comme conge ou approbation.",
+    detail: "It turns internal requests into approval flows, such as leave or sign-off requests.",
   },
   {
     title: "Notifications",
-    detail: "Il centralise les alertes importantes et les rappels envoyes aux utilisateurs.",
+    detail: "It centralizes important alerts and reminders sent to users.",
   },
   {
     title: "Analytics",
-    detail: "Il montre l'activite recente et la performance des communications pour l'administration.",
+    detail: "It shows recent activity and communication performance for administrators.",
   },
 ];
 
 function formatIntent(intent) {
   return intent.replaceAll("_", " ");
+}
+
+function formatTime(date = new Date()) {
+  return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 }
 
 function EmptyState({ children }) {
@@ -55,15 +59,17 @@ export default function DashboardPanel() {
   const { isDark, toggleTheme } = useTheme();
   const [activeTab, setActiveTab] = useState("chat");
   const [chatText, setChatText] = useState("");
+  const messageEndRef = useRef(null);
   const [chatMessages, setChatMessages] = useState([
     {
       id: "welcome",
       role: "assistant",
       text:
-        "Bonjour. Je suis EduSync AI. Demandez-moi de creer une annonce, lancer un workflow, comprendre une notification ou resumer l'activite de l'ecole.",
+        "Hello. I am EduSync AI. Ask me to create an announcement, start a workflow, explain a notification, or summarize school activity.",
       intent: "assistant",
       confidence: 1,
       actions: ["show_capabilities"],
+      time: formatTime(),
     },
   ]);
   const [announcements, setAnnouncements] = useState([]);
@@ -73,14 +79,14 @@ export default function DashboardPanel() {
   const [error, setError] = useState("");
   const [busyChat, setBusyChat] = useState(false);
   const [announcementForm, setAnnouncementForm] = useState({
-    title: "Rappel hebdomadaire",
-    content: "Merci d'envoyer les points importants du departement avant vendredi 17h.",
+    title: "Weekly reminder",
+    content: "Please send department highlights by Friday at 5 PM.",
     priority: "normal",
     channel: "teachers",
   });
   const [workflowForm, setWorkflowForm] = useState({
     type: "leave_request",
-    payload: "Demande de conge pour recuperation apres surveillance des examens.",
+    payload: "Leave request for recovery after exam supervision.",
   });
 
   const unreadCount = useMemo(
@@ -115,6 +121,12 @@ export default function DashboardPanel() {
     loadData();
   }, []);
 
+  useEffect(() => {
+    if (activeTab === "chat") {
+      messageEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+    }
+  }, [activeTab, chatMessages, busyChat]);
+
   const askAssistant = async (message = chatText) => {
     const cleanMessage = message.trim();
     if (!cleanMessage) return;
@@ -122,7 +134,13 @@ export default function DashboardPanel() {
     setBusyChat(true);
     setError("");
     setChatText("");
-    const userMessage = { id: `user-${Date.now()}`, role: "user", text: cleanMessage };
+    const userMessage = {
+      id: `user-${Date.now()}`,
+      role: "user",
+      text: cleanMessage,
+      time: formatTime(),
+      status: "read",
+    };
     setChatMessages((current) => [...current, userMessage]);
 
     try {
@@ -141,6 +159,7 @@ export default function DashboardPanel() {
           intent: data.intent,
           confidence: data.confidence,
           actions: data.actions || [],
+          time: formatTime(),
         },
       ]);
     } catch (err) {
@@ -150,10 +169,11 @@ export default function DashboardPanel() {
         {
           id: `error-${Date.now()}`,
           role: "assistant",
-          text: "Je n'ai pas pu joindre le service IA. Verifiez que le backend est lance.",
+          text: "I could not reach the AI service. Please make sure the backend is running.",
           intent: "error",
           confidence: 0,
           actions: [],
+          time: formatTime(),
         },
       ]);
     } finally {
@@ -186,22 +206,29 @@ export default function DashboardPanel() {
     }
   };
 
+  const handleSuggestedAction = (action) => {
+    if (busyChat) return;
+    const readableAction = formatIntent(action);
+    askAssistant(`Explain and prepare the next step for this action: ${readableAction}`);
+  };
+
   return (
     <main className="mobile-app-shell">
       <section className="phone-frame" aria-label="EduSync AI mobile chatbot">
         <header className="mobile-header">
-          <div className="brand-lockup compact">
+          <div className="brand-lockup compact social-brand">
             <img src={schoolLogo} alt="Kinshasa Christian School" className="school-logo" />
             <div>
               <p className="eyebrow">Kinshasa Christian School</p>
               <h1>EduSync AI</h1>
+              <span className="presence-line">Online now</span>
             </div>
           </div>
           <div className="icon-actions">
-            <button type="button" className="icon-button" onClick={toggleTheme} aria-label="Changer le theme">
+            <button type="button" className="icon-button" onClick={toggleTheme} aria-label="Toggle theme">
               {isDark ? "L" : "D"}
             </button>
-            <button type="button" className="icon-button" onClick={logout} aria-label="Deconnexion">
+            <button type="button" className="icon-button" onClick={logout} aria-label="Sign out">
               X
             </button>
           </div>
@@ -210,17 +237,17 @@ export default function DashboardPanel() {
         {error && <p className="error-text app-error">{error}</p>}
 
         <section className="mobile-status">
-          <article>
+          <article className="status-story">
             <span>{announcements.length}</span>
-            <p>Annonces</p>
+            <p>Announcements</p>
           </article>
-          <article>
+          <article className="status-story">
             <span>{workflows.length}</span>
             <p>Workflows</p>
           </article>
-          <article>
+          <article className="status-story">
             <span>{unreadCount}</span>
-            <p>Non lues</p>
+            <p>Unread</p>
           </article>
         </section>
 
@@ -229,10 +256,10 @@ export default function DashboardPanel() {
             <section className="chat-view">
               <div className="section-title">
                 <div>
-                  <p className="eyebrow">Assistant mobile</p>
-                  <h2>Que voulez-vous faire ?</h2>
+                  <p className="eyebrow">Mobile assistant</p>
+                  <h2>What would you like to do?</h2>
                 </div>
-                <span>{analytics?.events_last_24h ?? 0} actions 24h</span>
+                <span>{analytics?.events_last_24h ?? 0} actions today</span>
               </div>
 
               <div className="quick-prompt-row">
@@ -244,6 +271,7 @@ export default function DashboardPanel() {
                     onClick={() => askAssistant(prompt.text)}
                     disabled={busyChat}
                   >
+                    <span className="story-ring">{prompt.label.slice(0, 1)}</span>
                     {prompt.label}
                   </button>
                 ))}
@@ -262,12 +290,36 @@ export default function DashboardPanel() {
                     {message.actions?.length > 0 && (
                       <div className="action-tags">
                         {message.actions.map((action) => (
-                          <span key={action}>{formatIntent(action)}</span>
+                          <button
+                            type="button"
+                            key={action}
+                            onClick={() => handleSuggestedAction(action)}
+                            disabled={busyChat}
+                          >
+                            {formatIntent(action)}
+                          </button>
                         ))}
                       </div>
                     )}
+                    <div className="message-time">
+                      <span>{message.time}</span>
+                      {message.role === "user" && <span>{message.status}</span>}
+                    </div>
                   </article>
                 ))}
+                {busyChat && (
+                  <article className="message-bubble assistant typing-bubble" aria-live="polite">
+                    <div className="typing-dots" aria-label="EduSync is typing">
+                      <span />
+                      <span />
+                      <span />
+                    </div>
+                    <div className="message-time">
+                      <span>EduSync is typing...</span>
+                    </div>
+                  </article>
+                )}
+                <div ref={messageEndRef} />
               </div>
 
               <form
@@ -277,12 +329,20 @@ export default function DashboardPanel() {
                   askAssistant();
                 }}
               >
+                <button
+                  type="button"
+                  className="composer-tool"
+                  onClick={() => setActiveTab("actions")}
+                  aria-label="Open actions"
+                >
+                  +
+                </button>
                 <input
-                  placeholder="Ecrivez une demande..."
+                  placeholder="Type a request..."
                   value={chatText}
                   onChange={(event) => setChatText(event.target.value)}
                 />
-                <button type="submit" disabled={busyChat || !chatText.trim()}>
+                <button className="send-button" type="submit" disabled={busyChat || !chatText.trim()}>
                   Envoyer
                 </button>
               </form>
@@ -294,12 +354,12 @@ export default function DashboardPanel() {
               <div className="section-title">
                 <div>
                   <p className="eyebrow">Actions</p>
-                  <h2>Transformer une demande en tache</h2>
+                  <h2>Turn a request into a task</h2>
                 </div>
               </div>
 
               <form className="mobile-form" onSubmit={createAnnouncement}>
-                <h3>Nouvelle annonce</h3>
+                <h3>New announcement</h3>
                 <input
                   value={announcementForm.title}
                   onChange={(event) => setAnnouncementForm((prev) => ({ ...prev, title: event.target.value }))}
@@ -317,8 +377,8 @@ export default function DashboardPanel() {
                     value={announcementForm.channel}
                     onChange={(event) => setAnnouncementForm((prev) => ({ ...prev, channel: event.target.value }))}
                   >
-                    <option value="all">Toute l'ecole</option>
-                    <option value="teachers">Enseignants</option>
+                    <option value="all">Whole school</option>
+                    <option value="teachers">Teachers</option>
                     <option value="staff">Staff</option>
                   </select>
                   <select
@@ -330,26 +390,26 @@ export default function DashboardPanel() {
                     <option value="informational">Info</option>
                   </select>
                 </div>
-                <button type="submit">Creer l'annonce</button>
+                <button type="submit">Create announcement</button>
               </form>
 
               <form className="mobile-form" onSubmit={createWorkflow}>
-                <h3>Workflow interne</h3>
+                <h3>Internal workflow</h3>
                 <select
                   value={workflowForm.type}
                   onChange={(event) => setWorkflowForm((prev) => ({ ...prev, type: event.target.value }))}
                 >
-                  <option value="leave_request">Demande de conge</option>
-                  <option value="report_submission">Depot de rapport</option>
-                  <option value="approval_request">Demande d'approbation</option>
+                  <option value="leave_request">Leave request</option>
+                  <option value="report_submission">Report submission</option>
+                  <option value="approval_request">Approval request</option>
                 </select>
                 <textarea
                   value={workflowForm.payload}
                   onChange={(event) => setWorkflowForm((prev) => ({ ...prev, payload: event.target.value }))}
-                  placeholder="Expliquez la demande"
+                  placeholder="Describe the request"
                   required
                 />
-                <button type="submit">Soumettre</button>
+                <button type="submit">Submit</button>
               </form>
             </section>
           )}
@@ -358,8 +418,8 @@ export default function DashboardPanel() {
             <section className="activity-view">
               <div className="section-title">
                 <div>
-                  <p className="eyebrow">Activite</p>
-                  <h2>Ce que l'application gere</h2>
+                  <p className="eyebrow">Activity</p>
+                  <h2>What the app manages</h2>
                 </div>
                 <button type="button" className="ghost-button" onClick={loadData}>
                   Sync
@@ -367,7 +427,7 @@ export default function DashboardPanel() {
               </div>
 
               <div className="activity-section">
-                <h3>Annonces recentes</h3>
+                <h3>Recent announcements</h3>
                 {announcements.slice(0, 4).map((item) => (
                   <article className="activity-row" key={item.id}>
                     <div>
@@ -377,7 +437,7 @@ export default function DashboardPanel() {
                     <strong>{item.priority}</strong>
                   </article>
                 ))}
-                {!announcements.length && <EmptyState>Aucune annonce pour le moment.</EmptyState>}
+                {!announcements.length && <EmptyState>No announcements yet.</EmptyState>}
               </div>
 
               <div className="activity-section">
@@ -391,7 +451,7 @@ export default function DashboardPanel() {
                     <strong>{item.status}</strong>
                   </article>
                 ))}
-                {!workflows.length && <EmptyState>Aucun workflow soumis.</EmptyState>}
+                {!workflows.length && <EmptyState>No submitted workflows.</EmptyState>}
               </div>
             </section>
           )}
@@ -401,7 +461,7 @@ export default function DashboardPanel() {
               <div className="section-title">
                 <div>
                   <p className="eyebrow">Notifications</p>
-                  <h2>Alertes internes</h2>
+                  <h2>Internal alerts</h2>
                 </div>
               </div>
 
@@ -411,17 +471,17 @@ export default function DashboardPanel() {
                   <article className={`notification-row ${isRead ? "read" : ""}`} key={item.id}>
                     <div>
                       <p>{item.title}</p>
-                      <span>{item.content || "Notification interne EduSync AI"}</span>
+                      <span>{item.content || "EduSync AI internal notification"}</span>
                     </div>
                     {!isRead && (
                       <button type="button" className="ghost-button" onClick={() => markNotificationRead(item.id)}>
-                        Lu
+                        Read
                       </button>
                     )}
                   </article>
                 );
               })}
-              {!notifications.length && <EmptyState>Aucune notification.</EmptyState>}
+              {!notifications.length && <EmptyState>No notifications.</EmptyState>}
             </section>
           )}
 
@@ -429,8 +489,8 @@ export default function DashboardPanel() {
             <section className="guide-view">
               <div className="section-title">
                 <div>
-                  <p className="eyebrow">Comprendre</p>
-                  <h2>A quoi sert EduSync AI ?</h2>
+                  <p className="eyebrow">Guide</p>
+                  <h2>What is EduSync AI for?</h2>
                 </div>
               </div>
 
@@ -444,11 +504,11 @@ export default function DashboardPanel() {
               </div>
 
               <div className="analytics-card">
-                <h3>Tableau de bord admin</h3>
+                <h3>Admin dashboard</h3>
                 {analytics ? (
                   <>
-                    <p>Total evenements: {analytics.total_events}</p>
-                    <p>Latence moyenne: {analytics.average_response_latency_ms} ms</p>
+                    <p>Total events: {analytics.total_events}</p>
+                    <p>Average latency: {analytics.average_response_latency_ms} ms</p>
                     <div className="action-tags">
                       {analytics.department_activity.map((item) => (
                         <span key={item.department}>
@@ -458,7 +518,7 @@ export default function DashboardPanel() {
                     </div>
                   </>
                 ) : (
-                  <p>Les analytics sont visibles avec un compte administrateur.</p>
+                  <p>Analytics are visible with an administrator account.</p>
                 )}
               </div>
             </section>
@@ -469,7 +529,7 @@ export default function DashboardPanel() {
           {[
             ["chat", "Chat"],
             ["actions", "Actions"],
-            ["activity", "Suivi"],
+            ["activity", "Activity"],
             ["inbox", "Inbox"],
             ["guide", "Guide"],
           ].map(([key, label]) => (

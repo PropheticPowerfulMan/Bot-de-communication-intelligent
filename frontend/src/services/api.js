@@ -55,13 +55,13 @@ function demoResponse(path, method, body) {
     if (user) {
       return { access_token: `demo-${user.role}-token-${user.id}` };
     }
-    throw new Error("Identifiants invalides");
+    throw new Error("Invalid credentials");
   }
 
   if (path === "/auth/register" && method === "POST") {
     const exists = demoState.users.some((item) => item.email === body?.email);
     if (exists) {
-      throw new Error("Email deja enregistre");
+      throw new Error("Email is already registered");
     }
     const user = { id: Date.now(), ...body };
     demoState.users = [user, ...demoState.users];
@@ -107,7 +107,7 @@ function demoResponse(path, method, body) {
     const id = Number(path.split("/")[2]);
     const notification = demoState.notifications.find((item) => item.id === id);
     if (!notification) {
-      throw new Error("Notification introuvable");
+      throw new Error("Notification not found");
     }
     notification.is_read = true;
     return notification;
@@ -131,7 +131,7 @@ function demoResponse(path, method, body) {
     return {
       intent: "school_operations",
       confidence: 0.92,
-      response: `Je peux coordonner cette demande: "${message}". Je vais identifier le bon module et proposer l'action suivante.`,
+      response: `I can coordinate this request: "${message}". I will identify the right school operations module, prepare the next step, and keep the workflow traceable.`,
       actions: ["detect_intent", "route_request", "prepare_next_step"],
     };
   }
@@ -157,7 +157,7 @@ export async function apiRequest(path, method = "GET", body, token) {
     });
   } catch (error) {
     throw new Error(
-      "Impossible de joindre l'API. Demarrez le backend local ou configurez VITE_API_URL en production."
+      "Unable to reach the API. Start the local backend or configure VITE_API_URL in production."
     );
   }
 

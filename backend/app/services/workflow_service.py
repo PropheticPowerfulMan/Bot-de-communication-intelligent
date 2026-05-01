@@ -7,12 +7,36 @@ class WorkflowService:
     def suggest_decision(self, workflow_type: WorkflowType, payload: str) -> str:
         text = payload.lower()
         if workflow_type == WorkflowType.LEAVE_REQUEST:
-            if "medical" in text or "urgent" in text:
-                return "AI suggestion: prioritize and approve quickly after policy validation."
-            return "AI suggestion: verify remaining leave balance before approval."
+            if any(token in text for token in ("medical", "sick", "urgent", "emergency")):
+                return (
+                    "AI suggestion: prioritize this leave request, verify policy requirements, "
+                    "confirm coverage, and notify the approver immediately."
+                )
+            if any(token in text for token in ("exam", "supervision", "recovery")):
+                return (
+                    "AI suggestion: check exam supervision records, confirm substitute coverage, "
+                    "then route to administration for a quick decision."
+                )
+            return (
+                "AI suggestion: verify leave balance, requested dates, handover details, "
+                "and department coverage before approval."
+            )
         if workflow_type == WorkflowType.REPORT_SUBMISSION:
-            return "AI suggestion: approve if mandatory sections are complete."
-        return "AI suggestion: review attached context and proceed with standard approval matrix."
+            if any(token in text for token in ("missing", "incomplete", "draft")):
+                return "AI suggestion: request completion before approval; required sections appear incomplete."
+            return (
+                "AI suggestion: review summary, metrics, risks, and evidence; approve if all mandatory "
+                "sections are complete."
+            )
+        if any(token in text for token in ("budget", "purchase", "payment", "expense")):
+            return (
+                "AI suggestion: route through the finance approval path, verify budget owner, "
+                "and request supporting documents."
+            )
+        return (
+            "AI suggestion: review business context, urgency, owner, and expected outcome, "
+            "then proceed through the standard approval matrix."
+        )
 
     def create(self, db: Session, requester_id: int, workflow_type: WorkflowType, payload: str) -> WorkflowItem:
         suggestion = self.suggest_decision(workflow_type, payload)
